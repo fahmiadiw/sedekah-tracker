@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14805e">
+<meta name="description" content="Catat sedekah harian dan lihat portofolio pahala yang dilipatgandakan 10–700× sesuai dalil.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sedekah">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+<title>Sedekah Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700&family=Amiri:wght@400;700&display=swap">
+<style>
+/* Layout: investment-app shell. Portfolio hero + scrubbable chart, stats grid, order history; "Sedekah" opens a bottom sheet like a buy order. Motion only at moments: load, confirm, milestones */
+:root{
+  --bg:#f2f5f3; --surface:#ffffff; --ink:#0f2a22; --muted:#61746c; --line:#dfe7e2;
+  --green:#14805e; --green-soft:#ddf0e7; --gold:#b47d12; --gold-soft:#f8edd3; --danger:#b8382b; --scrim:rgba(8,20,16,.45);
+  --f-body:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"Sora","Plus Jakarta Sans",system-ui,sans-serif;
+  --f-arab:"Amiri","Times New Roman",serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1613; --surface:#13211c; --ink:#e7f0eb; --muted:#97aba2; --line:#22352d;
+  --green:#4fcf9d; --green-soft:#173a2d; --gold:#eab54e; --gold-soft:#3b2d12; --danger:#f2806f; --scrim:rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1613; --surface:#13211c; --ink:#e7f0eb; --muted:#97aba2; --line:#22352d;
+  --green:#4fcf9d; --green-soft:#173a2d; --gold:#eab54e; --gold-soft:#3b2d12; --danger:#f2806f; --scrim:rgba(0,0,0,.6); color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:480px;margin:0 auto;padding-block:16px 150px;display:flex;flex-direction:column;gap:14px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+h2{font-size:16px;margin:0}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:var(--green);display:grid;place-items:center}
+.brand .mark svg{width:20px;height:20px}
+.greet{font-family:var(--f-arab);color:var(--green);font-size:18px}
+.install{background:var(--green-soft);color:var(--green);border:0;border-radius:999px;padding:6px 12px;font:700 12px var(--f-body);cursor:pointer}
+.banner{background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.banner button{background:none;border:0;color:var(--gold);font:700 13px var(--f-body);cursor:pointer;white-space:nowrap}
+
+/* hero */
+.hero{display:flex;flex-direction:column;gap:6px}
+.hero .val{font-size:clamp(28px,8.5vw,36px);font-weight:700;letter-spacing:-.02em;line-height:1.15;word-break:break-word}
+.hero .sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--green-soft);color:var(--green);border-radius:999px;padding:3px 10px;font:700 13px var(--f-num)}
+.chartbox{position:relative;margin-top:6px;touch-action:pan-y}
+.chartbox svg{display:block;width:100%;height:auto}
+.periods{display:flex;gap:6px;justify-content:space-between}
+.periods button{flex:1;background:none;border:0;border-radius:10px;padding:7px 0;font:700 12px var(--f-body);color:var(--muted);cursor:pointer}
+.periods button[aria-pressed="true"]{background:var(--green-soft);color:var(--green)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat .v{font-size:17px;font-weight:700;word-break:break-word}
+.stat .v.gold{color:var(--gold)} .stat .v.green{color:var(--green)}
+
+/* guidance */
+.guide{display:flex;flex-direction:column;gap:8px}
+.guide .ar{font-family:var(--f-arab);font-size:22px;line-height:1.9;text-align:right;direction:rtl;color:var(--ink)}
+.guide p{margin:0;font-size:14px}
+.guide .src{font-size:12px;color:var(--muted);font-weight:600}
+
+/* history */
+.hist-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.tx{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.tx:last-child{border-bottom:0}
+.tx .ic{grid-row:1/3;width:36px;height:36px;border-radius:11px;background:var(--green-soft);color:var(--green);display:grid;place-items:center;font:700 12px var(--f-num)}
+.tx .t{font-weight:700;font-size:14px}
+.tx .d{font-size:12px;color:var(--muted)}
+.tx .amt{text-align:right;font-weight:600;font-size:14px}
+.tx .ret{text-align:right;font-size:12px;color:var(--green);font-weight:700}
+.tx .del{grid-column:3;justify-self:end;background:none;border:0;color:var(--muted);font:600 11px var(--f-body);cursor:pointer;padding:2px 0}
+.tx .del.sure{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);padding:20px 0;font-size:14px}
+.note{font-size:12px;color:var(--muted);margin:0}
+
+/* buttons */
+.btn{border:0;border-radius:14px;padding:15px;font:700 16px var(--f-body);cursor:pointer;background:var(--green);color:var(--surface);width:100%}
+.btn.ghost{background:transparent;color:var(--green);border:1px solid var(--line);font-size:14px;padding:11px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cta{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 70%,transparent);
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:center}
+.cta .btn{max-width:480px;box-shadow:0 6px 20px rgba(20,128,94,.28)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{position:relative;background:var(--surface);width:100%;max-width:520px;border-radius:22px 22px 0 0;max-height:92%;overflow-y:auto;box-sizing:border-box;
+  padding:10px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:16px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto}
+.sheet-head{display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:0;color:var(--muted);font:600 14px var(--f-body);cursor:pointer;padding:6px}
+.amount{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--green);padding-bottom:6px}
+.amount span{font:700 22px var(--f-num);color:var(--muted)}
+.amount input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:700 34px var(--f-num);outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 13px;font:600 13px var(--f-body);cursor:pointer}
+.field{display:flex;flex-direction:column;gap:6px}
+input[type=date]{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);color:var(--ink);font:500 15px var(--f-body);width:100%;box-sizing:border-box}
+.est{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:13px;display:flex;justify-content:space-between;gap:10px}
+.err{color:var(--danger);font-size:13px;min-height:1.2em;margin:-8px 0}
+.done{display:flex;flex-direction:column;gap:10px;text-align:center;align-items:center}
+.done .mult{font:700 14px var(--f-num);color:var(--gold);background:var(--gold-soft);border-radius:999px;padding:4px 12px}
+.done .big{font:700 30px var(--f-num);color:var(--green);word-break:break-word}
+.done .dalil{text-align:left;font-size:13px;border-left:3px solid var(--gold);padding-left:10px;align-self:stretch}
+.done .dalil b{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.milestone{align-self:stretch;background:var(--green-soft);color:var(--green);border-radius:14px;padding:12px 14px;font-weight:800;font-size:15px}
+.milestone small{display:block;font-weight:600;font-size:12px;color:var(--ink);margin-top:2px}
+.seed{width:180px;max-width:100%;height:auto;display:block}
+.seed-cap{font-size:12px;color:var(--muted);margin-top:-6px}
+.confetti{position:absolute;inset:0;pointer-events:none;z-index:2}
+details{font-size:14px}
+summary{cursor:pointer;font-weight:700;padding:4px 0}
+textarea{width:100%;box-sizing:border-box;min-height:70px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:12px ui-monospace,monospace;padding:10px}
+.bk{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+
+/* motion: every element rests in its final, visible state; animation only plays when the viewer allows motion */
+@media (prefers-reduced-motion:no-preference){
+  .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)} @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s cubic-bezier(.4,0,.2,1) forwards}
+  .draw.late{animation-delay:.15s}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .fadein{opacity:0;animation:fade .6s .7s forwards} @keyframes fade{to{opacity:1}}
+  .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out 1.2s infinite backwards}
+  @keyframes pulse{0%{transform:scale(1);opacity:0}8%{opacity:.55}80%,100%{transform:scale(3.2);opacity:0}}
+  .seed .s-drop{animation:drop .45s cubic-bezier(.5,0,.75,0) both}
+  @keyframes drop{from{transform:translateY(-70px);opacity:0}to{transform:none;opacity:1}}
+  .seed .s-stem,.seed .s-stalk{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .45s ease-out forwards}
+  .seed .s-stem{animation-delay:.45s}
+  .seed .s-ear{transform-box:fill-box;transform-origin:center;transform:scale(0);animation:grow .4s cubic-bezier(.3,1.6,.6,1) forwards}
+  @keyframes grow{to{transform:scale(1)}}
+  .seed-cap,.done .mult{opacity:0;animation:fade .4s 1.9s forwards}
+  .done .big{opacity:0;animation:fade .3s 1.2s forwards}
+  .milestone{animation:pop .5s 2.1s both} @keyframes pop{0%{transform:scale(.8);opacity:0}70%{transform:scale(1.04)}100%{transform:none;opacity:1}}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 22V12"/><path d="M12 12 6 5"/><path d="M12 12 18 5"/><path d="M12 12V3"/><path d="M12 15 7.5 11"/><path d="M12 15l4.5-4"/></svg></span>Sedekah Tracker</div>
+    <button class="install" id="installBtn" hidden>Instal aplikasi</button>
+    <span class="greet" id="greet">بِسْمِ اللّٰه</span>
+  </div>
+
+  <div class="banner" id="demoBanner" hidden>
+    <span>Ini portofolio contoh. Terhapus otomatis saat Anda bersedekah pertama kali.</span>
+    <button id="clearDemo">Hapus</button>
+  </div>
+
+  <section class="card hero" aria-label="Portofolio pahala">
+    <div class="label" id="heroLabel">Nilai portofolio pahala</div>
+    <div class="val num" id="heroVal">Rp0</div>
+    <div class="sub"><span class="pill" id="heroPct">+0%</span><span id="heroSub">imbal hasil dari modal Rp0</span></div>
+    <div class="chartbox" id="chartbox"></div>
+    <div class="legend"><span><i style="background:var(--green)"></i>Setara pahala</span><span><i style="background:var(--gold)"></i>Modal sedekah</span></div>
+    <div class="periods" role="group" aria-label="Rentang waktu">
+      <button data-p="7">1M</button><button data-p="30" aria-pressed="true">1B</button><button data-p="90">3B</button><button data-p="365">1T</button><button data-p="0">Semua</button>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><span class="label">Modal sedekah</span><span class="v num gold" id="sGive">Rp0</span></div>
+    <div class="stat"><span class="label">Imbal hasil</span><span class="v num green" id="sGain">Rp0</span></div>
+    <div class="stat"><span class="label">Rata-rata pelipatan</span><span class="v num" id="sAvg">0×</span></div>
+    <div class="stat"><span class="label">Streak</span><span class="v num" id="sStreak">0 hari</span></div>
+  </div>
+
+  <section class="card guide" aria-label="Panduan hari ini">
+    <div class="label">Panduan hari ini</div>
+    <div class="ar" id="gAr"></div>
+    <p id="gId"></p>
+    <span class="src" id="gSrc"></span>
+  </section>
+
+  <section class="card" aria-label="Riwayat transaksi">
+    <div class="hist-head"><h2>Riwayat transaksi</h2><span class="note" id="txCount"></span></div>
+    <div id="list"></div>
+    <button class="btn ghost" id="more" hidden>Tampilkan semua</button>
+  </section>
+
+  <section class="card">
+    <details id="bkBox">
+      <summary>Cadangan data</summary>
+      <div class="bk">
+        <p class="note">Data hanya tersimpan di HP ini. Salin cadangan dan simpan di catatan atau WhatsApp agar tidak hilang saat ganti HP.</p>
+        <p class="note" id="lastBk"></p>
+        <button class="btn ghost" id="copyBk">Salin cadangan</button>
+        <textarea id="bk" placeholder="Tempel teks cadangan di sini untuk memulihkan"></textarea>
+        <button class="btn ghost" id="restore">Pulihkan dari cadangan</button>
+        <span class="note" id="bkMsg"></span>
+      </div>
+    </details>
+  </section>
+
+  <p class="note">Nilai "setara pahala" adalah ilustrasi penyemangat. Pelipatan diacak 10–700× berdasarkan QS Al-An'am 160, QS Al-Baqarah 261, dan HR Bukhari-Muslim. Pahala sesungguhnya hanya Allah yang tahu.</p>
+</div>
+
+<div class="cta"><button class="btn" id="openSheet">Sedekah sekarang</button></div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div id="formView" style="display:contents">
+      <div class="sheet-head"><h2 id="sheetTitle">Sedekah sekarang</h2><button class="x" data-close>Tutup</button></div>
+      <form id="f" novalidate style="display:flex;flex-direction:column;gap:16px">
+        <div class="field">
+          <label class="label" for="amt">Nominal</label>
+          <div class="amount"><span>Rp</span><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="field">
+          <label class="label" for="dt">Tanggal</label>
+          <input type="date" id="dt">
+        </div>
+        <div class="est"><span>Perkiraan setara pahala</span><b class="num" id="est">Rp0 – Rp0</b></div>
+        <div class="err" id="err"></div>
+        <button class="btn" type="submit">Konfirmasi sedekah</button>
+      </form>
+    </div>
+    <div id="doneView" hidden></div>
+  </div>
+</div>
+
+<script>
+const KEY="sedekah-v1";
+const MOTION=!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+const DALIL=[
+ {t:"Barang siapa membawa satu kebaikan, baginya pahala sepuluh kali lipat.",s:"QS Al-An'am: 160"},
+ {t:"Perumpamaan orang yang berinfak di jalan Allah seperti sebutir benih yang menumbuhkan tujuh tangkai, pada tiap tangkai ada seratus biji. Allah melipatgandakan bagi siapa yang Dia kehendaki.",s:"QS Al-Baqarah: 261"},
+ {t:"Allah mencatat setiap kebaikan sepuluh kali lipat hingga tujuh ratus kali lipat, bahkan berlipat-lipat lebih banyak.",s:"HR Bukhari & Muslim"},
+ {t:"Siapa yang mau memberi pinjaman yang baik kepada Allah, maka Allah akan melipatgandakannya dengan lipatan yang banyak.",s:"QS Al-Baqarah: 245"}
+];
+const GUIDE=[
+ {a:"مَثَلُ الَّذِيْنَ يُنْفِقُوْنَ اَمْوَالَهُمْ فِيْ سَبِيْلِ اللّٰهِ كَمَثَلِ حَبَّةٍ اَنْۢبَتَتْ سَبْعَ سَنَابِلَ",t:"Perumpamaan orang yang menginfakkan hartanya di jalan Allah seperti sebutir biji yang menumbuhkan tujuh tangkai.",s:"QS Al-Baqarah: 261"},
+ {a:"مَنْ جَاۤءَ بِالْحَسَنَةِ فَلَهٗ عَشْرُ اَمْثَالِهَا",t:"Barang siapa berbuat kebaikan, baginya pahala sepuluh kali lipat.",s:"QS Al-An'am: 160"},
+ {a:"مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ",t:"Sedekah tidak akan mengurangi harta.",s:"HR Muslim"},
+ {a:"وَمَآ اَنْفَقْتُمْ مِّنْ شَيْءٍ فَهُوَ يُخْلِفُهٗ",t:"Apa saja yang kamu infakkan, Allah akan menggantinya.",s:"QS Saba': 39"},
+ {a:"مَنْ ذَا الَّذِيْ يُقْرِضُ اللّٰهَ قَرْضًا حَسَنًا فَيُضٰعِفَهٗ لَهٗٓ اَضْعَافًا كَثِيْرَةً",t:"Siapa yang mau memberi pinjaman yang baik kepada Allah, Allah akan melipatgandakannya berlipat-lipat.",s:"QS Al-Baqarah: 245"}
+];
+const MILESTONES={7:"7 hari berturut-turut",30:"30 hari berturut-turut",100:"100 hari berturut-turut",365:"Setahun penuh"};
+const fmt=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
+const short=n=>n>=1e12?"Rp"+(n/1e12).toLocaleString("id-ID",{maximumFractionDigits:1})+" T":n>=1e9?"Rp"+(n/1e9).toLocaleString("id-ID",{maximumFractionDigits:1})+" M":n>=1e6?"Rp"+(n/1e6).toLocaleString("id-ID",{maximumFractionDigits:1})+" jt":n>=1e3?"Rp"+Math.round(n/1e3).toLocaleString("id-ID")+" rb":"Rp"+Math.round(n);
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const today=()=>iso(new Date());
+const dLabel=s=>new Date(s+"T00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});
+const rnd=()=>10+Math.floor(Math.random()*691);
+const pickDalil=m=>m<=30?(Math.random()<.5?0:2):m>=600?(Math.random()<.5?1:2):[1,2,3][Math.floor(Math.random()*3)];
+const uid=()=>Math.random().toString(36).slice(2);
+const $=id=>document.getElementById(id);
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+let state={entries:[],demo:false},period=30,showAll=false,scrub=null;
+function load(){try{const r=localStorage.getItem(KEY);if(r){state=JSON.parse(r);return}}catch(e){}
+  const mk=(ago,a)=>{const d=new Date();d.setDate(d.getDate()-ago);const m=rnd();return{id:uid(),date:iso(d),amount:a,mult:m,dalil:pickDalil(m)}};
+  state={demo:true,entries:[mk(80,20000),mk(66,10000),mk(52,50000),mk(40,10000),mk(29,25000),mk(21,10000),mk(14,100000),mk(9,10000),mk(5,20000),mk(2,10000),mk(1,15000),mk(0,10000)]};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+
+/* ---- count-up ---- */
+const runs=new WeakMap();
+function countUp(el,from,to,dur,f,delay=0){
+  const tok={};runs.set(el,tok);
+  if(!MOTION||from===to){el.textContent=f(to);return}
+  el.textContent=f(from);
+  const go=t0=>{const step=t=>{if(runs.get(el)!==tok)return;const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+    el.textContent=f(from+(to-from)*e);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+  setTimeout(()=>requestAnimationFrame(go),delay);
+}
+const stopCount=el=>runs.set(el,{});
+
+/* ---- series ---- */
+function series(){
+  const E=[...state.entries].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const days={};E.forEach(e=>{(days[e.date]=days[e.date]||{g:0,r:0});days[e.date].g+=e.amount;days[e.date].r+=e.amount*e.mult});
+  let g=0,r=0;return Object.keys(days).sort().map(d=>{g+=days[d].g;r+=days[d].r;return{d,g,r}});
+}
+function windowed(all){
+  if(!all.length)return[];
+  const end=today();let start;
+  if(period){const s=new Date();s.setDate(s.getDate()-period);start=iso(s)}else{start=all[0].d}
+  const before=all.filter(p=>p.d<start).pop();
+  const pts=all.filter(p=>p.d>=start);
+  const out=[{d:start,g:before?before.g:0,r:before?before.r:0},...pts.filter(p=>p.d!==start)];
+  if(pts.length&&pts[0].d===start)out[0]=pts[0];
+  const last=out[out.length-1];if(last.d<end)out.push({d:end,g:last.g,r:last.r});
+  return out;
+}
+
+/* ---- hero + chart ---- */
+function pctText(p){const pct=p.g?((p.r-p.g)/p.g*100):0;return(pct>=0?"▲ +":"")+Math.round(pct).toLocaleString("id-ID")+"%"}
+function setHero(p,label,from){
+  $("heroLabel").textContent=label;
+  if(from===undefined){stopCount($("heroVal"));$("heroVal").textContent=fmt(p.r)}
+  else countUp($("heroVal"),from,p.r,1300,fmt);
+  $("heroPct").textContent=pctText(p);
+  $("heroSub").textContent="imbal hasil dari modal "+fmt(p.g);
+}
+let heroShown=0;
+function drawChart(animate,heroFrom){
+  const all=series(),pts=windowed(all),box=$("chartbox");
+  const last=all.length?all[all.length-1]:{d:today(),g:0,r:0};
+  if(!scrub){setHero(last,"Nilai portofolio pahala",heroFrom);heroShown=last.r}
+  if(!all.length){box.innerHTML=`<div class="empty">Belum ada sedekah. Tekan "Sedekah sekarang" untuk mulai membangun portofolio pahala.</div>`;return}
+  const W=360,H=190,P=8,top=Math.max(...pts.map(p=>p.r),1)*1.08;
+  const t0=new Date(pts[0].d).getTime(),t1=new Date(pts[pts.length-1].d).getTime(),span=Math.max(t1-t0,1);
+  const x=p=>P+(new Date(p.d).getTime()-t0)/span*(W-2*P), y=v=>H-P-(v/top)*(H-2*P-14);
+  const step=k=>pts.map((p,i)=>{const X=x(p).toFixed(1),Y=y(p[k]).toFixed(1);if(!i)return`M${X},${Y}`;return`H${X}V${Y}`}).join("");
+  const rp=step("r"),gp=step("g");
+  const area=`${rp}V${H-P}H${x(pts[0]).toFixed(1)}Z`;
+  let grid="";for(let i=1;i<=3;i++){const v=top/1.08*i/3;grid+=`<line x1="${P}" x2="${W-P}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${W-P}" y="${y(v)-4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="Sora,sans-serif">${short(v)}</text>`}
+  const L=pts[pts.length-1],a=animate?" draw":"",af=animate?' class="fadein"':"";
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik nilai setara pahala dan modal sedekah">
+    <defs><linearGradient id="gf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--green)" stop-opacity=".28"/><stop offset="1" stop-color="var(--green)" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${area}" fill="url(#gf)"${af}/>
+    <path d="${gp}" pathLength="1" class="${a}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${rp}" pathLength="1" class="${a?a+" late":""}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle class="pulse" cx="${x(L)}" cy="${y(L.r)}" r="4.5" fill="var(--green)"/>
+    <circle cx="${x(L)}" cy="${y(L.r)}" r="4.5" fill="var(--green)" stroke="var(--surface)" stroke-width="2"${af}/>
+    <g id="cross" style="display:none"><line id="cl" y1="${P}" y2="${H-P}" stroke="var(--muted)" stroke-dasharray="2 3"/><circle id="cr" r="5" fill="var(--green)" stroke="var(--surface)" stroke-width="2"/><circle id="cg" r="4" fill="var(--gold)" stroke="var(--surface)" stroke-width="2"/></g>
+  </svg>`;
+  const svg=box.querySelector("svg");
+  let lastScrub=null;
+  const move=ev=>{const rc=svg.getBoundingClientRect();const sx=(ev.clientX-rc.left)/rc.width*W;
+    let best=pts[0];for(const p of pts){if(x(p)<=sx+0.5)best=p}
+    if(best!==lastScrub&&lastScrub)buzz(4);lastScrub=best;
+    scrub=best;const c=$("cross");c.style.display="";
+    $("cl").setAttribute("x1",x(best));$("cl").setAttribute("x2",x(best));
+    $("cr").setAttribute("cx",x(best));$("cr").setAttribute("cy",y(best.r));
+    $("cg").setAttribute("cx",x(best));$("cg").setAttribute("cy",y(best.g));
+    setHero(best,dLabel(best.d));};
+  const leave=()=>{scrub=null;lastScrub=null;$("cross").style.display="none";setHero(last,"Nilai portofolio pahala")};
+  svg.addEventListener("pointerdown",e=>{move(e);svg.setPointerCapture(e.pointerId)});
+  svg.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||svg.hasPointerCapture(e.pointerId))move(e)});
+  svg.addEventListener("pointerup",leave);svg.addEventListener("pointercancel",leave);svg.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")leave()});
+}
+
+/* ---- stats, guide, history ---- */
+function streak(entries=state.entries){
+  const set=new Set(entries.map(e=>e.date));let n=0;const d=new Date();
+  if(!set.has(iso(d)))d.setDate(d.getDate()-1);
+  while(set.has(iso(d))){n++;d.setDate(d.getDate()-1)}return n;
+}
+function render(animate,heroFrom){
+  const E=state.entries,g=E.reduce((s,e)=>s+e.amount,0),r=E.reduce((s,e)=>s+e.amount*e.mult,0);
+  $("sGive").textContent=fmt(g);$("sGain").textContent="+"+fmt(r-g);
+  $("sAvg").textContent=(g?Math.round(r/g):0)+"×";$("sStreak").textContent=streak()+" hari";
+  $("demoBanner").hidden=!state.demo;
+  const S=[...E].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const shown=showAll?S:S.slice(0,5);
+  $("txCount").textContent=S.length?S.length+" transaksi":"";
+  $("list").innerHTML=S.length?shown.map(e=>`<div class="tx">
+      <span class="ic">${e.mult}×</span>
+      <span class="t">Sedekah</span><span class="amt num">${fmt(e.amount)}</span>
+      <span class="d">${dLabel(e.date)}</span><span class="ret num">+${short(e.amount*e.mult-e.amount)}</span>
+      <span></span><span></span><button class="del" data-id="${e.id}">Hapus</button></div>`).join("")
+    :`<div class="empty">Belum ada transaksi.</div>`;
+  $("more").hidden=S.length<=5;$("more").textContent=showAll?"Tampilkan lebih sedikit":"Tampilkan semua ("+S.length+")";
+  $("lastBk").textContent=state.lastBackup?"Terakhir dicadangkan: "+dLabel(state.lastBackup):"Belum pernah dicadangkan.";
+  drawChart(animate,heroFrom);
+}
+(function guide(){const d=new Date();const i=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)%GUIDE.length;const G=GUIDE[i];$("gAr").textContent=G.a;$("gId").textContent=G.t;$("gSrc").textContent=G.s})();
+
+$("list").addEventListener("click",e=>{const b=e.target.closest(".del");if(!b)return;
+  if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="Ketuk lagi untuk hapus";setTimeout(()=>{if(b.isConnected){b.classList.remove("sure");b.textContent="Hapus"}},3000);return}
+  state.entries=state.entries.filter(x=>x.id!==b.dataset.id);save();render();});
+$("more").onclick=()=>{showAll=!showAll;render()};
+$("clearDemo").onclick=()=>{state={entries:[],demo:false};save();render()};
+document.querySelectorAll(".periods button").forEach(b=>b.onclick=()=>{period=Number(b.dataset.p);
+  document.querySelectorAll(".periods button").forEach(o=>o.setAttribute("aria-pressed",o===b));drawChart(true)});
+
+/* ---- seed of seven stalks (QS Al-Baqarah 261) ---- */
+function seedSVG(){
+  const cx=100,top=88;let stalks="",ears="";
+  for(let i=0;i<7;i++){
+    const ang=(-150+i*20)*Math.PI/180,len=i===3?62:54+Math.abs(3-i)*2;
+    const ex=cx+Math.cos(ang)*len,ey=top+Math.sin(ang)*len;
+    const qx=cx+Math.cos(ang)*len*.45,qy=top+Math.sin(ang)*len*.6;
+    const delay=(.85+Math.abs(3-i)*.07+i*.02).toFixed(2),ed=(+delay+.3).toFixed(2);
+    stalks+=`<path class="s-stalk" pathLength="1" style="animation-delay:${delay}s" d="M${cx},${top} Q${qx.toFixed(1)},${qy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" stroke="var(--green)" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    const rot=(ang*180/Math.PI+90).toFixed(1);
+    ears+=`<g transform="translate(${ex.toFixed(1)},${ey.toFixed(1)}) rotate(${rot})"><g class="s-ear" style="animation-delay:${ed}s">
+      <ellipse cx="0" cy="-8" rx="4.6" ry="10" fill="var(--gold)"/>
+      <path d="M0,-17 V1 M0,-12 l-3,-2 M0,-12 l3,-2 M0,-7 l-3,-2 M0,-7 l3,-2 M0,-2 l-3,-2 M0,-2 l3,-2" stroke="var(--surface)" stroke-width=".8" opacity=".7" fill="none"/></g></g>`;
+  }
+  return `<svg class="seed" viewBox="0 0 200 170" aria-hidden="true">
+    <ellipse cx="100" cy="158" rx="54" ry="6" fill="var(--gold-soft)"/>
+    <path class="s-stem" pathLength="1" d="M100,156 C100,130 100,110 100,${top}" stroke="var(--green)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${stalks}${ears}
+    <ellipse class="s-drop" cx="100" cy="154" rx="5" ry="3.6" fill="var(--gold)"/>
+  </svg>`;
+}
+
+/* ---- confetti for streak milestones ---- */
+function confetti(host){
+  if(!MOTION)return;
+  const c=document.createElement("canvas");c.className="confetti";host.append(c);
+  const r=host.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  c.width=r.width*dpr;c.height=r.height*dpr;const g=c.getContext("2d");g.scale(dpr,dpr);
+  const cs=getComputedStyle(document.documentElement),cols=[cs.getPropertyValue("--gold"),cs.getPropertyValue("--green"),"#e9c46a"];
+  const P=Array.from({length:90},()=>({x:r.width/2,y:r.height*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,s:4+Math.random()*5,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[Math.floor(Math.random()*3)].trim()}));
+  const t0=performance.now();
+  (function f(t){const k=(t-t0)/2200;g.clearRect(0,0,r.width,r.height);
+    for(const p of P){p.vy+=.25;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;g.save();g.globalAlpha=Math.max(0,1-k);g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore()}
+    if(k<1)requestAnimationFrame(f);else c.remove()})(t0);
+}
+
+/* ---- sheet ---- */
+const amt=$("amt"),dt=$("dt");
+function openSheet(){$("formView").style.display="contents";$("doneView").hidden=true;dt.value=today();dt.max=today();amt.value="";$("err").textContent="";updEst();$("scrim").hidden=false;setTimeout(()=>amt.focus(),50)}
+function closeSheet(){$("scrim").hidden=true}
+$("openSheet").onclick=openSheet;
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim")||e.target.closest("[data-close]"))closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("scrim").hidden)closeSheet()});
+function updEst(){const a=Number(amt.value.replace(/\D/g,""));$("est").textContent=short(a*10)+" – "+short(a*700)}
+amt.addEventListener("input",()=>{const n=amt.value.replace(/\D/g,"");amt.value=n?Number(n).toLocaleString("id-ID"):"";updEst()});
+[5000,10000,20000,50000,100000].forEach(v=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=short(v);b.onclick=()=>{amt.value=v.toLocaleString("id-ID");updEst();amt.focus()};$("chips").append(b)});
+$("f").addEventListener("submit",e=>{e.preventDefault();
+  const a=Number(amt.value.replace(/\D/g,""));
+  if(!a){$("err").textContent="Isi nominal sedekah dulu, minimal Rp1.";return}
+  if(!dt.value||dt.value>today()){$("err").textContent="Pilih tanggal hari ini atau sebelumnya.";return}
+  if(state.demo)state={entries:[],demo:false};
+  const before=streak(),prevHero=heroShown;
+  const m=rnd(),di=pickDalil(m);
+  state.entries.push({id:uid(),date:dt.value,amount:a,mult:m,dalil:di});save();
+  const after=streak(),hit=after>before&&MILESTONES[after];
+  render(true,prevHero);
+  const D=DALIL[di];
+  $("formView").style.display="none";
+  $("doneView").innerHTML=`<div class="done">
+      ${seedSVG()}
+      <span class="seed-cap">1 benih · 7 tangkai · 700 biji</span>
+      <h2>Sedekah tercatat</h2>
+      <span class="num" style="color:var(--muted)">${fmt(a)} · ${dLabel(dt.value)}</span>
+      <span class="mult">Dilipatgandakan ${m}×</span>
+      <div class="big num" id="doneBig">setara ${fmt(a*m)}</div>
+      ${hit?`<div class="milestone">MasyaAllah, ${hit}!<small>Istiqamah adalah amalan yang paling dicintai Allah.</small></div>`:""}
+      <div class="dalil">${D.t}<b>${D.s}</b></div>
+      <button class="btn" data-close>Lihat portofolio</button></div>`;
+  $("doneView").hidden=false;
+  countUp($("doneBig"),a,a*m,1500,v=>"setara "+fmt(v),1200);
+  buzz(hit?[20,60,20,60,40]:[15,50,30]);
+  if(hit)setTimeout(()=>confetti(document.querySelector(".sheet")),MOTION?2100:0);
+});
+
+/* ---- backup ---- */
+$("copyBk").onclick=async()=>{const t=JSON.stringify(state.entries);$("bk").value=t;
+  state.lastBackup=today();save();render();
+  try{await navigator.clipboard.writeText(t);$("bkMsg").textContent="Cadangan tersalin. Tempel di catatan atau WhatsApp."}
+  catch(e){$("bk").select();$("bkMsg").textContent="Teks cadangan sudah dipilih di kotak di atas. Salin secara manual."}};
+$("restore").onclick=()=>{try{const a=JSON.parse($("bk").value);if(!Array.isArray(a)||!a.every(e=>e.date&&e.amount&&e.mult))throw 0;
+  state={entries:a.map(e=>({...e,id:e.id||uid()})),demo:false,lastBackup:today()};save();render(true,0);$("bkMsg").textContent=`Berhasil memulihkan ${a.length} transaksi.`}
+  catch(e){$("bkMsg").textContent="Teks cadangan tidak dikenali. Pastikan menempel seluruh teks hasil 'Salin cadangan'."}};
+
+/* ---- install as app (works on the GitHub Pages version) ---- */
+let installEvt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;$("installBtn").hidden=false;$("greet").hidden=true});
+$("installBtn").onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$("installBtn").hidden=true;$("greet").hidden=false};
+window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;$("greet").hidden=false});
+try{if("serviceWorker" in navigator&&/github\.io$|localhost$/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+
+load();render(true,0);
+</script>
+
+</body>
+</html>

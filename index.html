@@ -354,7 +354,8 @@ function streak(entries=state.entries){
 }
 function render(animate,heroFrom){
   const E=state.entries,g=E.reduce((s,e)=>s+e.amount,0),r=E.reduce((s,e)=>s+e.amount*e.mult,0);
-  $("sGive").textContent=fmt(g);$("sGain").textContent="+"+fmt(r-g);
+  const fit=n=>n>=1e7?short(n):fmt(n);
+  $("sGive").textContent=fit(g);$("sGain").textContent="+"+fit(r-g);
   $("sAvg").textContent=(g?Math.round(r/g):0)+"×";$("sStreak").textContent=streak()+" hari";
   $("demoBanner").hidden=!state.demo;
   const S=[...E].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);

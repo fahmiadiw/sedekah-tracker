@@ -206,6 +206,7 @@ textarea{width:100%;box-sizing:border-box;min-height:70px;border:1px solid var(-
   </section>
 
   <p class="note">Nilai "setara pahala" adalah ilustrasi penyemangat. Pelipatan diacak 10–700× berdasarkan QS Al-An'am 160, QS Al-Baqarah 261, dan HR Bukhari-Muslim. Pahala sesungguhnya hanya Allah yang tahu.</p>
+  <p class="note">Data sedekah Anda tidak pernah dikirim ke mana pun. Aplikasi hanya menghitung jumlah kunjungan secara anonim, tanpa cookie dan tanpa nominal.</p>
 </div>
 
 <div class="cta"><button class="btn" id="openSheet">Sedekah sekarang</button></div>
@@ -452,6 +453,8 @@ $("f").addEventListener("submit",e=>{e.preventDefault();
   $("doneView").hidden=false;
   countUp($("doneBig"),a,a*m,1500,v=>"setara "+fmt(v),1200);
   buzz(hit?[20,60,20,60,40]:[15,50,30]);
+  track("sedekah-tercatat","Sedekah tercatat");
+  if(hit)track("streak-"+after,"Streak "+after+" hari");
   if(hit)setTimeout(()=>confetti(document.querySelector(".sheet")),MOTION?2100:0);
 });
 
@@ -468,7 +471,12 @@ $("restore").onclick=()=>{try{const a=JSON.parse($("bk").value);if(!Array.isArra
 let installEvt=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;$("installBtn").hidden=false;$("greet").hidden=true});
 $("installBtn").onclick=async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$("installBtn").hidden=true;$("greet").hidden=false};
-window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;$("greet").hidden=false});
+window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;$("greet").hidden=false;track("app-terpasang","Aplikasi dipasang")});
+
+/* ---- anonymous visit counter (GoatCounter, no cookies; only on the live site, never sends sedekah data) ---- */
+const LIVE=/github\.io$/.test(location.hostname);
+function track(path,title){try{if(LIVE&&window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path,title,event:true})}catch(e){}}
+if(LIVE){const s=document.createElement("script");s.async=true;s.src="https://gc.zgo.at/count.js";s.dataset.goatcounter="https://fahmiadiw.goatcounter.com/count";document.head.append(s)}
 try{if("serviceWorker" in navigator&&/github\.io$|localhost$/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 
 load();render(true,0);
